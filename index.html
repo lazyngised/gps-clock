@@ -1,113 +1,402 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>永藍｜GPS 打卡</title>
-  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 24px;
-      background: #f3f5f7;
-      font-family: Arial, sans-serif;
-      color: #18212c;
-    }
-    main {
-      max-width: 480px;
-      margin: auto;
-    }
-    h1 {
-      font-size: 24px;
-      margin-bottom: 5px;
-    }
-    small { color: #64748b; }
-    .panel {
-      background: white;
-      padding: 24px;
-      margin-top: 20px;
-      border-radius: 16px;
-      box-shadow: 0 4px 20px #0000000b;
-    }
-    button {
-      width: 100%;
-      padding: 15px;
-      margin-top: 15px;
-      background: #16865c;
-      color: white;
-      border: 0;
-      border-radius: 10px;
-      font-size: 17px;
-    }
-    #status {
-      line-height: 1.8;
-      overflow-wrap: anywhere;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>永藍｜GPS 打卡</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: 24px;
+  background: #f3f5f7;
+  font-family: Arial, sans-serif;
+  color: #18212c;
+}
+main {
+  max-width: 480px;
+  margin: auto;
+}
+h1 {
+  font-size: 26px;
+  margin-bottom: 6px;
+}
+small { color: #64748b; }
+.panel {
+  background: white;
+  padding: 24px;
+  margin-top: 20px;
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #0000000b;
+}
+button, select {
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+button {
+  border: 0;
+  color: white;
+  background: #16865c;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:disabled { opacity: .5; }
+select {
+  background: white;
+  border: 1px solid #cbd5e1;
+}
+#out { background: #354155; }
+#clock {
+  font-size: 38px;
+  font-weight: bold;
+  text-align: center;
+  margin: 12px 0;
+}
+#date {
+  text-align: center;
+  color: #64748b;
+}
+#status {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.ok { color: #16865c; }
+.err { color: #b42318; }
+.record {
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0f3;
+  font-size: 14px;
+  line-height: 1.8;
+}
+a { color: #1367a5; }
+footer {
+  text-align: center;
+  margin: 30px 0;
+  color: #64748b;
+  font-size: 12px;
+}
+</style>
 </head>
+
 <body>
 <main>
-  <h1>永藍室內設計</h1>
-  <small>員工 GPS 上下班打卡</small>
 
-  <div class="panel">
-    <div id="status">正在初始化 LINE...</div>
-    <button id="login" hidden>LINE 登入</button>
-  </div>
+<h1>永藍成室</h1>
+<small>員工 GPS 智慧出勤管理系統</small>
+
+<div class="panel">
+  <div id="status">正在連線 LINE...</div>
+  <button id="login" hidden>LINE 登入</button>
+</div>
+
+<div class="panel" id="actions" hidden>
+
+  <div id="date"></div>
+  <div id="clock"></div>
+
+  <hr style="border:0;border-top:1px solid #eee">
+
+  <label>工作地點</label>
+  <select id="site"></select>
+
+  <p><small>按下打卡按鈕後，系統將取得目前 GPS 位置。</small></p>
+
+  <button id="in" onclick="punch('上班')">
+    上班打卡
+  </button>
+
+  <button id="out" onclick="punch('下班')">
+    下班打卡
+  </button>
+
+</div>
+
+<div class="panel" id="records" hidden>
+  <b>最近打卡紀錄</b>
+  <div id="history"></div>
+</div>
+
+<footer>
+  永藍成室｜可以講究，何必將就。
+</footer>
+
 </main>
 
 <script>
+
 const LIFF_ID = "2013015072-AkhFmXsh";
-const status = document.getElementById("status");
-const login = document.getElementById("login");
+
+const API_URL =
+"https://script.google.com/macros/s/AKfycbwhx5Ps-LY0PL7zvXETZYlgDE8Zr-MYtPfdOR7KbZ-ZYtC3k_GN83vkI3hIE5TXq557/exec";
+
+let token = "";
+
+const $ = id => document.getElementById(id);
+
+function status(message, cls = "") {
+  $("status").textContent = message;
+  $("status").className = cls;
+}
+
+function updateClock() {
+  const now = new Date();
+
+  $("date").textContent = now.toLocaleDateString(
+    "zh-TW", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long"
+    }
+  );
+
+  $("clock").textContent = now.toLocaleTimeString(
+    "zh-TW", {
+      timeZone: "Asia/Taipei",
+      hour12: false
+    }
+  );
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
+async function api(action, extra = {}) {
+
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/plain;charset=utf-8"
+    },
+    redirect: "follow",
+    credentials: "omit",
+    body: JSON.stringify({
+      action: action,
+      idToken: token,
+      ...extra
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("伺服器連線失敗");
+  }
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "操作失敗");
+  }
+
+  return result.data;
+}
 
 async function init() {
+
   try {
-    await Promise.race([
-      liff.init({ liffId: LIFF_ID }),
-      new Promise((_, reject) =>
-        setTimeout(() =>
-          reject(new Error("LINE 初始化逾時")),
-          15000
-        )
-      )
-    ]);
+
+    status("正在初始化 LINE...");
+
+    await liff.init({
+      liffId: LIFF_ID
+    });
 
     if (!liff.isLoggedIn()) {
-      status.textContent = "請先登入 LINE";
-      login.hidden = false;
+
+      status("請先登入 LINE");
+
+      $("login").hidden = false;
+
+      $("login").onclick = () => {
+        liff.login({
+          redirectUri:
+          "https://lazyngised.github.io/gps-clock/"
+        });
+      };
+
       return;
     }
 
-    const profile = await liff.getProfile();
+    token = liff.getIDToken();
 
-    status.textContent =
-      "LINE 登入成功！歡迎 " +
-      profile.displayName;
+    if (!token) {
+      throw new Error("無法取得 LINE 身分憑證");
+    }
 
-    status.style.color = "#16865c";
+    status("正在驗證員工身分...");
+
+    const session = await api("getSession");
+
+    if (!session.authorized) {
+
+      status(
+        "尚未取得員工打卡授權\n" +
+        "LINE 名稱：" + session.displayName + "\n" +
+        "LINE User ID：" + session.userId + "\n" +
+        "請將此資料提供給公司管理員。",
+        "err"
+      );
+
+      return;
+    }
+
+    status(
+      "身分驗證成功！歡迎 " + session.name,
+      "ok"
+    );
+
+    $("site").replaceChildren();
+
+    session.sites.forEach(site => {
+      const option = document.createElement("option");
+      option.value = site;
+      option.textContent = site;
+      $("site").appendChild(option);
+    });
+
+    $("actions").hidden = false;
+    $("records").hidden = false;
+
+    await refresh();
 
   } catch (error) {
-    status.textContent =
-      "初始化失敗：" + error.message;
-    status.style.color = "#b42318";
+
+    status("初始化失敗：" + error.message, "err");
+
   }
 }
 
-login.onclick = () => {
+function locate() {
+
+  return new Promise((resolve, reject) => {
+
+    if (!navigator.geolocation) {
+      reject(new Error("此瀏覽器不支援 GPS 定位"));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      error => reject(
+        new Error("無法取得 GPS：" + error.message)
+      ),
+      {
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 0
+      }
+    );
+
+  });
+}
+
+async function punch(type) {
+
+  $("in").disabled = true;
+  $("out").disabled = true;
+
   try {
-    liff.login({
-      redirectUri:
-        "https://lazyngised.github.io/gps-clock/"
+
+    status("正在取得 GPS 位置...");
+
+    const position = await locate();
+
+    status("正在傳送打卡資料...");
+
+    const result = await api("clockInOut", {
+      type: type,
+      site: $("site").value,
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+      accuracy: position.coords.accuracy
     });
+
+    status(
+      result.type + "打卡成功！\n" +
+      "姓名：" + result.name + "\n" +
+      "日期：" + result.day + "\n" +
+      "時間：" + result.time + "\n" +
+      "地點：" + result.site + "\n" +
+      "定位精度：約 " +
+      Math.round(result.accuracy) + " 公尺",
+      "ok"
+    );
+
+    await refresh();
+
   } catch (error) {
-    status.textContent = error.message;
+
+    status("打卡失敗：" + error.message, "err");
+
+  } finally {
+
+    $("in").disabled = false;
+    $("out").disabled = false;
+
   }
-};
+}
+
+async function refresh() {
+
+  const history = $("history");
+
+  try {
+
+    const records = await api("getRecentRecords");
+
+    history.replaceChildren();
+
+    if (!records.length) {
+      history.textContent = "尚無打卡紀錄";
+      return;
+    }
+
+    records.forEach(record => {
+
+      const row = document.createElement("div");
+      row.className = "record";
+
+      const info = document.createElement("div");
+
+      info.textContent =
+        record.day + " " + record.time +
+        "｜" + record.name +
+        "｜" + record.type +
+        "｜" + record.site;
+
+      row.appendChild(info);
+
+      if (String(record.map).startsWith(
+        "https://www.google.com/maps?q="
+      )) {
+        const link = document.createElement("a");
+        link.href = record.map;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "查看 GPS 打卡位置";
+        row.appendChild(link);
+      }
+
+      history.appendChild(row);
+
+    });
+
+  } catch (error) {
+
+    history.textContent =
+      "紀錄讀取失敗：" + error.message;
+
+  }
+}
 
 init();
+
 </script>
 </body>
 </html>
