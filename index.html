@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>永藍｜GPS 打卡</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f3f5f7;
+      font-family: Arial, sans-serif;
+      color: #18212c;
+    }
+    main {
+      max-width: 480px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 5px;
+    }
+    small { color: #64748b; }
+    .panel {
+      background: white;
+      padding: 24px;
+      margin-top: 20px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px #0000000b;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 15px;
+      background: #16865c;
+      color: white;
+      border: 0;
+      border-radius: 10px;
+      font-size: 17px;
+    }
+    #status {
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>永藍室內設計</h1>
+  <small>員工 GPS 上下班打卡</small>
+
+  <div class="panel">
+    <div id="status">正在初始化 LINE...</div>
+    <button id="login" hidden>LINE 登入</button>
+  </div>
+</main>
+
+<script>
+const LIFF_ID = "2013015072-AkhFmXsh";
+const status = document.getElementById("status");
+const login = document.getElementById("login");
+
+async function init() {
+  try {
+    await Promise.race([
+      liff.init({ liffId: LIFF_ID }),
+      new Promise((_, reject) =>
+        setTimeout(() =>
+          reject(new Error("LINE 初始化逾時")),
+          15000
+        )
+      )
+    ]);
+
+    if (!liff.isLoggedIn()) {
+      status.textContent = "請先登入 LINE";
+      login.hidden = false;
+      return;
+    }
+
+    const profile = await liff.getProfile();
+
+    status.textContent =
+      "LINE 登入成功！歡迎 " +
+      profile.displayName;
+
+    status.style.color = "#16865c";
+
+  } catch (error) {
+    status.textContent =
+      "初始化失敗：" + error.message;
+    status.style.color = "#b42318";
+  }
+}
+
+login.onclick = () => {
+  try {
+    liff.login({
+      redirectUri:
+        "https://lazyngised.github.io/gps-clock/"
+    });
+  } catch (error) {
+    status.textContent = error.message;
+  }
+};
+
+init();
+</script>
+</body>
+</html>
